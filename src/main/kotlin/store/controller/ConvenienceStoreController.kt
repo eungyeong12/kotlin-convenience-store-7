@@ -30,6 +30,8 @@ class ConvenienceStoreController {
             val present = mutableListOf<Product>()
             startPromotionPayment(productsToBuy, present)
             val membership = getMembership()
+            val receipt = Receipt.from(products, productsToBuy, present, membership)
+            OutputView.printReceipt(receipt)
             return
         }
     }
