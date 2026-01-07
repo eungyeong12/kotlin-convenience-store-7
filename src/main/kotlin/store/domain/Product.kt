@@ -10,6 +10,8 @@ data class Product(
     val promotion: String
 ) {
 
+    fun haveStock(number: Int) = quantity >= number
+
     companion object {
         fun from(input: String): Product {
             val (name, price, quantity, promotion) = splitByDelimiter(input, ',')
