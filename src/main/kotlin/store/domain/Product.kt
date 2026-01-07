@@ -3,16 +3,14 @@ package store.domain
 import store.parser.Parser.parseToNumber
 import store.parser.Parser.splitByDelimiter
 
-class Product(
+data class Product(
     val name: String,
     val price: Int,
-    private var _quantity: Int,
+    val quantity: Int,
     val promotion: String = ""
 ) {
-    val quantity get() = _quantity
-
-    fun decreaseQuantity(count: Int) {
-        _quantity -= count
+    fun decreaseQuantity(count: Int): Product {
+        return this.copy(quantity = quantity - count)
     }
 
     companion object {

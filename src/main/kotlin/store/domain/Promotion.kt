@@ -14,7 +14,6 @@ data class Promotion(
 ) {
 
     fun ableToBenefit(quantity: Int, stock: Int): Boolean {
-        if (!isValid()) return false
         when {
             buy == 1 && get == 1 -> {
                 return quantity % 2 == 1 && quantity + 1 <= stock
@@ -27,7 +26,6 @@ data class Promotion(
     }
 
     fun getPromotionQuantity(quantity: Int): Int {
-        if (!isValid()) return 0
         when {
             buy == 1 && get == 1 -> {
                 return quantity / 2
@@ -40,7 +38,6 @@ data class Promotion(
     }
 
     fun getNotPromotionQuantity(quantity: Int): Int {
-        if (!isValid()) return quantity
         when {
             buy == 1 && get == 1 -> {
                 return quantity % 2
@@ -52,7 +49,7 @@ data class Promotion(
         return quantity
     }
 
-    private fun isValid(): Boolean {
+    fun isValid(): Boolean {
         val now = DateTimes.now().toLocalDate()
         return now.isAfter(startDate) && now.isBefore(endDate)
     }

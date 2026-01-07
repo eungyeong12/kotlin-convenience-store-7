@@ -15,7 +15,7 @@ class Receipt(
             val purchasedProducts = productsToBuy.map {
                 val product = products.firstOrNull { product -> product.name == it.name }
                 requireNotNull(product) { "[ERROR] 상품이 존재하지 않습니다." }
-                Product(it.name, it.quantity, product.price * it.quantity)
+                Product(it.name, product.price * it.quantity, it.quantity, )
             }
             val totalQuantity = purchasedProducts.sumOf { it.quantity }
             val totalPrice = purchasedProducts.sumOf { it.price }

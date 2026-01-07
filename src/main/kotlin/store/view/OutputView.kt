@@ -34,6 +34,7 @@ object OutputView {
         println(presents.joinToString("\n") {
             "${it.name}\t\t${decimalFormat.format(it.quantity)}"
         })
+        println("==============================")
         println("총구매액\t\t${decimalFormat.format(totalQuantity)}\t${decimalFormat.format(totalPrice)}")
         println("행사할인\t\t\t-${decimalFormat.format(eventDiscount)}")
         println("멤버십할인\t\t\t-${decimalFormat.format(membershipDiscount)}")

@@ -14,61 +14,107 @@ import store.view.OutputView
 
 class ConvenienceStoreController {
 
-    val products = getFileContents("products.md")
-        .map { Product.from(it) }.toMutableList()
-    val promotions = getFileContents("promotions.md")
-        .map { Promotion.from(it) }.toMutableList()
-
     fun run() {
-        start()
+        val products = getProducts()
+        val promotions = getPromotions()
+        start(products, promotions)
     }
 
-    private fun start() {
+    private fun getProducts(): MutableList<Product> {
+        val products = getFileContents("products.md")
+            .map { Product.from(it) }.toMutableList()
+        for (i in 1..products.lastIndex) {
+            val prev = products[i - 1]
+            val current = products[i]
+            if (prev.promotion.isNotEmpty() && prev.name != current.name) {
+                products.add(i, Product(prev.name, prev.price, 0))
+            }
+        }
+        return products
+    }
+
+    private fun getPromotions(): MutableList<Promotion> {
+        return getFileContents("promotions.md")
+            .map { Promotion.from(it) }.toMutableList()
+    }
+
+    private fun start(products: MutableList<Product>, promotions: MutableList<Promotion>) {
         while (true) {
             OutputView.printProducts(products)
-            val productsToBuy = getProductsToBuy()
+            val productsToBuy = getProductsToBuy(products, promotions)
             val present = mutableListOf<Product>()
-            startPromotionPayment(productsToBuy, present)
+            startPayment(productsToBuy, present, products, promotions)
             val membership = getMembership()
             val receipt = Receipt.from(products, productsToBuy, present, membership)
             OutputView.printReceipt(receipt)
-            return
+            if (quit()) return
         }
     }
 
-    private fun startPromotionPayment(productsToBuy: List<ProductToBuy>, present: MutableList<Product>) {
+    private fun startPayment(productsToBuy: MutableList<ProductToBuy>, present: MutableList<Product>, products: MutableList<Product>, promotions: MutableList<Promotion>) {
         productsToBuy.forEach { productToBuy ->
-            val promotionProduct = products.firstOrNull { product -> product.name == productToBuy.name && promotions.isNotEmpty() }
-            val generalProduct = products.firstOrNull { product -> product.name == productToBuy.name && promotions.isEmpty() }
+            val promotionProduct = products.firstOrNull { product -> product.name == productToBuy.name && product.promotion.isNotEmpty() }
+            val generalProduct = products.firstOrNull { product -> product.name == productToBuy.name && product.promotion.isEmpty() }
             if (promotionProduct != null) {
                 val promotion = promotions.firstOrNull { promotion -> promotion.name == promotionProduct.promotion }
                 if (promotion != null) {
                     var promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
-                    if (promotion.ableToBenefit(productToBuy.quantity, promotionProduct.quantity)) {
+                    if (!promotion.isValid()) promotionQuantity = 0
+                    if (promotion.isValid() && promotion.ableToBenefit(productToBuy.quantity, promotionProduct.quantity)) {
                         val addQuantity = getAddQuantity(productToBuy.name)
                         if (addQuantity == "Y") {
-                            productToBuy.increaseQuantity()
+                            val index = productsToBuy.indexOf(productToBuy)
+                            val new = productToBuy.increaseQuantity()
+                            productsToBuy.removeAt(index)
+                            productsToBuy.add(index, new)
                         }
                         promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
                     }
-                    if (promotionProduct.quantity > productToBuy.quantity) {
+                    if (promotion.isValid() && promotionProduct.quantity > productToBuy.quantity) {
                         val fullPricePayment = getFullPricePayment(productToBuy.name, productToBuy.quantity)
                         if (fullPricePayment == "N") {
                             val generalQuantity = productToBuy.quantity - promotionProduct.quantity + promotion.getNotPromotionQuantity(promotionProduct.quantity)
-                            productToBuy.decreaseQuantity(generalQuantity)
+                            val index = productsToBuy.indexOf(productToBuy)
+                            val new = productToBuy.decreaseQuantity(generalQuantity)
+                            productsToBuy.removeAt(index)
+                            productsToBuy.add(index, new)
                             promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
                         }
                         if (fullPricePayment == "Y") {
                             promotionQuantity = promotion.getPromotionQuantity(promotionProduct.quantity)
                         }
                     }
-                    present.add(Product(productToBuy.name, promotionQuantity, promotionQuantity * promotionProduct.price))
-                    promotionProduct.decreaseQuantity(promotionQuantity)
-                    generalProduct?.decreaseQuantity(productToBuy.quantity - promotionQuantity)
+                    if (promotionQuantity > 0) {
+                        present.add(Product(productToBuy.name, promotionQuantity, promotionQuantity * promotionProduct.price))
+                        val index = products.indexOf(promotionProduct)
+                        val new = promotionProduct.decreaseQuantity(promotionQuantity)
+                        products.removeAt(index)
+                        products.add(index, new)
+                    }
+                    if (generalProduct != null) {
+                        val index = products.indexOf(generalProduct)
+                        val new = generalProduct.decreaseQuantity(productToBuy.quantity - promotionQuantity)
+                        products.removeAt(index)
+                        products.add(index, new)
+                    }
                 }
+            }
+            if (promotionProduct == null && generalProduct != null) {
+                val index = products.indexOf(generalProduct)
+                val new = generalProduct.decreaseQuantity(productToBuy.quantity)
+                products.removeAt(index)
+                products.add(index, new)
             }
         }
     }
+
+    private fun quit(): Boolean =
+        executeWithRetry(
+            { println("\n감사합니다. 구매하고 싶은 다른 상품이 있나요? (Y/N)\n") },
+        ) {
+            val input = readYOrNInput()
+            input == "N"
+        }
 
     private fun getMembership(): Boolean =
         executeWithRetry(
@@ -92,10 +138,9 @@ class ConvenienceStoreController {
             readYOrNInput()
         }
 
-    private fun getProductsToBuy(): List<ProductToBuy> =
+    private fun getProductsToBuy(products: List<Product>, promotions: List<Promotion>): MutableList<ProductToBuy> =
         executeWithRetry(
-            { println("\n구매하실 상품명과 수량을 입력해 주세요. (예: [사이다-2],[감자칩-1])\n" +
-                    "[콜라-10]") },
+            { println("\n구매하실 상품명과 수량을 입력해 주세요. (예: [사이다-2],[감자칩-1])") },
         ) {
             val input = readNotBlankInput()
             val productsInput = splitByDelimiter(input, ',')
@@ -115,12 +160,12 @@ class ConvenienceStoreController {
                 }
                 val quantity = parseToNumber(quantityInput)
                 require(quantity >= 1) { "[ERROR] 구매할 수량은 1개 이상이어야 합니다. 다시 입력해 주세요." }
-                val promotionProduct = products.firstOrNull { product -> product.name == nameInput && promotions.isNotEmpty() }
-                val generalProduct = products.firstOrNull { product -> product.name == quantityInput && promotions.isEmpty() }
+                val promotionProduct = products.firstOrNull { product -> product.name == nameInput && product.promotion.isNotEmpty() }
+                val generalProduct = products.firstOrNull { product -> product.name == nameInput && product.promotion.isEmpty() }
                 val stock = promotionProduct?.quantity?.plus(generalProduct?.quantity ?: 0) ?: 0
-                require(stock < quantity) { "[ERROR] 재고 수량을 초과하여 구매할 수 없습니다. 다시 입력해 주세요." }
+                require(stock >= quantity) { "[ERROR] 재고 수량을 초과하여 구매할 수 없습니다. 다시 입력해 주세요." }
                 ProductToBuy(nameInput, quantity)
-            }
+            }.toMutableList()
         }
 
     private fun getFileContents(fileName: String): List<String> {
