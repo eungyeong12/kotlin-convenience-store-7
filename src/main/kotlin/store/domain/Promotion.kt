@@ -39,6 +39,19 @@ data class Promotion(
         return 0
     }
 
+    fun getNotPromotionQuantity(quantity: Int): Int {
+        if (!isValid()) return quantity
+        when {
+            buy == 1 && get == 1 -> {
+                return quantity % 2
+            }
+            buy == 2 && get == 1 -> {
+                return quantity % 3
+            }
+        }
+        return quantity
+    }
+
     private fun isValid(): Boolean {
         val now = DateTimes.now().toLocalDate()
         return now.isAfter(startDate) && now.isBefore(endDate)

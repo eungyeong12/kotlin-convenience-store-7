@@ -15,8 +15,6 @@ class Product(
         _quantity -= count
     }
 
-    fun haveStock(number: Int) = _quantity >= number
-
     companion object {
         fun from(input: String): Product {
             val (name, price, quantity, promotion) = splitByDelimiter(input, ',')

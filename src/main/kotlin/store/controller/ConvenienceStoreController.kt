@@ -39,19 +39,39 @@ class ConvenienceStoreController {
             if (promotionProduct != null) {
                 val promotion = promotions.firstOrNull { promotion -> promotion.name == promotionProduct.promotion }
                 if (promotion != null) {
+                    var promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
                     if (promotion.ableToBenefit(productToBuy.quantity, promotionProduct.quantity)) {
                         val addQuantity = getAddQuantity(productToBuy.name)
                         if (addQuantity == "Y") {
                             productToBuy.increaseQuantity()
                         }
-                        val promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
-                        present.add(Product(productToBuy.name, promotionQuantity, promotionQuantity * promotionProduct.price))
-                        promotionProduct.decreaseQuantity(promotionQuantity)
+                        promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
                     }
+                    if (promotionProduct.quantity > productToBuy.quantity) {
+                        val fullPricePayment = getFullPricePayment(productToBuy.name, productToBuy.quantity)
+                        if (fullPricePayment == "N") {
+                            val generalQuantity = productToBuy.quantity - promotionProduct.quantity + promotion.getNotPromotionQuantity(promotionProduct.quantity)
+                            productToBuy.decreaseQuantity(generalQuantity)
+                            promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
+                        }
+                        if (fullPricePayment == "Y") {
+                            promotionQuantity = promotion.getPromotionQuantity(promotionProduct.quantity)
+                        }
+                    }
+                    present.add(Product(productToBuy.name, promotionQuantity, promotionQuantity * promotionProduct.price))
+                    promotionProduct.decreaseQuantity(promotionQuantity)
+                    generalProduct?.decreaseQuantity(productToBuy.quantity - promotionQuantity)
                 }
             }
         }
     }
+
+    private fun getFullPricePayment(name: String, quantity: Int): String =
+        executeWithRetry(
+            { println("\n현재 $name ${quantity}개는 프로모션 할인이 적용되지 않습니다. 그래도 구매하시겠습니까? (Y/N)") },
+        ) {
+            readYOrNInput()
+        }
 
     private fun getAddQuantity(name: String): String =
         executeWithRetry(
@@ -83,7 +103,10 @@ class ConvenienceStoreController {
                 }
                 val quantity = parseToNumber(quantityInput)
                 require(quantity >= 1) { "[ERROR] 구매할 수량은 1개 이상이어야 합니다. 다시 입력해 주세요." }
-                require(product.haveStock(quantity)) { "[ERROR] 재고 수량을 초과하여 구매할 수 없습니다. 다시 입력해 주세요." }
+                val promotionProduct = products.firstOrNull { product -> product.name == nameInput && promotions.isNotEmpty() }
+                val generalProduct = products.firstOrNull { product -> product.name == quantityInput && promotions.isEmpty() }
+                val stock = promotionProduct?.quantity?.plus(generalProduct?.quantity ?: 0) ?: 0
+                require(stock < quantity) { "[ERROR] 재고 수량을 초과하여 구매할 수 없습니다. 다시 입력해 주세요." }
                 ProductToBuy(nameInput, quantity)
             }
         }

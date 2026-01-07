@@ -9,4 +9,8 @@ class ProductToBuy(
     fun increaseQuantity() {
         _quantity++
     }
+
+    fun decreaseQuantity(count: Int) {
+        _quantity -= count
+    }
 }
