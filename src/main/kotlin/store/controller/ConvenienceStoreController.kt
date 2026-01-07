@@ -3,6 +3,7 @@ package store.controller
 import store.domain.Product
 import store.domain.ProductToBuy
 import store.domain.Promotion
+import store.domain.Receipt
 import store.exception.ErrorMessage
 import store.parser.Parser.parseToNumber
 import store.parser.Parser.splitByDelimiter
@@ -28,6 +29,7 @@ class ConvenienceStoreController {
             val productsToBuy = getProductsToBuy()
             val present = mutableListOf<Product>()
             startPromotionPayment(productsToBuy, present)
+            val membership = getMembership()
             return
         }
     }
@@ -65,6 +67,14 @@ class ConvenienceStoreController {
             }
         }
     }
+
+    private fun getMembership(): Boolean =
+        executeWithRetry(
+            { println("\n멤버십 할인을 받으시겠습니까? (Y/N)") },
+        ) {
+            val input = readYOrNInput()
+            input == "Y"
+        }
 
     private fun getFullPricePayment(name: String, quantity: Int): String =
         executeWithRetry(
