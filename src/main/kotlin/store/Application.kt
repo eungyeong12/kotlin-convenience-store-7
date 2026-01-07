@@ -1,5 +1,8 @@
 package store
 
+import store.controller.ConvenienceStoreController
+
 fun main() {
-    // TODO: 프로그램 구현
+    val convenienceStoreController = ConvenienceStoreController()
+    convenienceStoreController.run()
 }
