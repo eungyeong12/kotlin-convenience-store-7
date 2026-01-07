@@ -1,6 +1,12 @@
 package store.domain
 
-data class ProductToBuy(
+class ProductToBuy(
     val name: String,
-    val quantity: Int
-)
+    private var _quantity: Int
+) {
+    val quantity get() = _quantity
+
+    fun increaseQuantity() {
+        _quantity++
+    }
+}

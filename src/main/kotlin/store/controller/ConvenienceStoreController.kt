@@ -13,23 +13,54 @@ import store.view.OutputView
 
 class ConvenienceStoreController {
 
+    val products = getFileContents("products.md")
+        .map { Product.from(it) }.toMutableList()
+    val promotions = getFileContents("promotions.md")
+        .map { Promotion.from(it) }.toMutableList()
+
     fun run() {
-        val products = getFileContents("products.md")
-            .map { Product.from(it) }
-        val promotions = getFileContents("promotions.md")
-            .map { Promotion.from(it) }
-        start(products, promotions)
+        start()
     }
 
-    private fun start(products: List<Product>, promotions: List<Promotion>) {
+    private fun start() {
         while (true) {
             OutputView.printProducts(products)
-            val productsToBuy = getProductsToBuy(products)
+            val productsToBuy = getProductsToBuy()
+            val present = mutableListOf<Product>()
+            startPromotionPayment(productsToBuy, present)
             return
         }
     }
 
-    private fun getProductsToBuy(products: List<Product>): List<ProductToBuy> =
+    private fun startPromotionPayment(productsToBuy: List<ProductToBuy>, present: MutableList<Product>) {
+        productsToBuy.forEach { productToBuy ->
+            val promotionProduct = products.firstOrNull { product -> product.name == productToBuy.name && promotions.isNotEmpty() }
+            val generalProduct = products.firstOrNull { product -> product.name == productToBuy.name && promotions.isEmpty() }
+            if (promotionProduct != null) {
+                val promotion = promotions.firstOrNull { promotion -> promotion.name == promotionProduct.promotion }
+                if (promotion != null) {
+                    if (promotion.ableToBenefit(productToBuy.quantity, promotionProduct.quantity)) {
+                        val addQuantity = getAddQuantity(productToBuy.name)
+                        if (addQuantity == "Y") {
+                            productToBuy.increaseQuantity()
+                        }
+                        val promotionQuantity = promotion.getPromotionQuantity(productToBuy.quantity)
+                        present.add(Product(productToBuy.name, promotionQuantity, promotionQuantity * promotionProduct.price))
+                        promotionProduct.decreaseQuantity(promotionQuantity)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun getAddQuantity(name: String): String =
+        executeWithRetry(
+            { println("\n현재 ${name}은(는) 1개를 무료로 더 받을 수 있습니다. 추가하시겠습니까? (Y/N)") },
+        ) {
+            readYOrNInput()
+        }
+
+    private fun getProductsToBuy(): List<ProductToBuy> =
         executeWithRetry(
             { println("\n구매하실 상품명과 수량을 입력해 주세요. (예: [사이다-2],[감자칩-1])\n" +
                     "[콜라-10]") },
